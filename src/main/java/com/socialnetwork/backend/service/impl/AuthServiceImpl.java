@@ -4,6 +4,7 @@ import com.socialnetwork.backend.dto.request.LoginRequest;
 import com.socialnetwork.backend.dto.request.RegisterRequest;
 import com.socialnetwork.backend.dto.response.AuthResponse;
 import com.socialnetwork.backend.entity.User;
+import com.socialnetwork.backend.enums.Role;
 import com.socialnetwork.backend.repository.UserRepository;
 import com.socialnetwork.backend.security.jwt.JwtService;
 import com.socialnetwork.backend.service.AuthService;
@@ -39,6 +40,8 @@ public class AuthServiceImpl implements AuthService {
                 .username(request.getUsername())
                 .email(request.getEmail())
                 .password(passwordEncoder.encode(request.getPassword()))
+                .provider("LOCAL")
+                .role(Role.ROLE_USER)
                 .build();
 
         userRepository.save(user);
@@ -53,11 +56,20 @@ public class AuthServiceImpl implements AuthService {
                 .email(user.getEmail())
                 .firstName(user.getFirstName())
                 .lastName(user.getLastName())
+                .role(user.getRole().name())
                 .build();
     }
 
     @Override
     public AuthResponse login(LoginRequest request) {
+
+        User user = userRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> new RuntimeException("Email ou mot de passe incorrect !"));
+
+        if ("GOOGLE".equals(user.getProvider())) {
+            throw new RuntimeException("Ce compte utilise Google. Connectez-vous avec Google.");
+        }
+
         try {
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(
@@ -69,9 +81,6 @@ public class AuthServiceImpl implements AuthService {
             throw new RuntimeException("Email ou mot de passe incorrect !");
         }
 
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new RuntimeException("Utilisateur non trouvé !"));
-
         String token = jwtService.generateToken(user);
 
         return AuthResponse.builder()
@@ -82,6 +91,19 @@ public class AuthServiceImpl implements AuthService {
                 .email(user.getEmail())
                 .firstName(user.getFirstName())
                 .lastName(user.getLastName())
+                .role(user.getRole().name())
+                .build();
+    }
+
+    @Override
+    public AuthResponse getCurrentUser(User user) {
+        return AuthResponse.builder()
+                .id(user.getId())
+                .email(user.getEmail())
+                .username(user.getUsername())
+                .firstName(user.getFirstName())
+                .lastName(user.getLastName())
+                .role(user.getRole().name())
                 .build();
     }
 }
